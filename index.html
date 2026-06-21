@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
+    <title>Sniper Elite: Zombie Siege - Tactical Mobile Responsive</title>
+    <style>
+        :root {
+            --skin: #4d5f3a;
+            --skin-highlight: #6e914e;
+            --shirt: #23291e;
+            --pants: #121312;
+            --scope-glow: rgba(231, 76, 60, 0.2);
+            --reticle-color: #e74c3c;
+            --reticle-x: 500px;
+            --reticle-y: 325px;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            background: #020304;
+            color: #e0e6ed;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100vh;
+            height: -webkit-fill-available; /* Fixed mobile viewport height */
+            overflow: hidden;
+            cursor: crosshair;
+            counter-reset: kills;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            padding: 10px;
+        }
+
+        html {
+            height: -webkit-fill-available;
+        }
+
+        /* SCOREBOARD HEADER */
+        .score-board { 
+            font-size: 20px; 
+            color: var(--reticle-color); 
+            margin-bottom: 5px; 
+            letter-spacing: 3px; 
+            text-shadow: 0 0 8px rgba(231,76,60,0.5);
+            font-weight: bold;
+            text-align: center;
+            flex-shrink: 0;
+            z-index: 1000;
+        }
+        .score-board::after { content: "ELIMINATIONS TRACKER: " counter(kills); }
+        
+        h1 { 
+            letter-spacing: 2px; 
+            text-shadow: 0 0 25px rgba(255,0,0,0.3); 
+            margin: 10px 0; 
+            font-size: 24px; 
+            text-align: center;
+        }
+
+        /* GAME CONTAINER FOR SCALING */
+        .game-container {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ATMOSPHERIC 3D GAME WORLD (SCALED BY JS) */
+        .game-world {
+            position: relative;
+            width: 1000px;
+            height: 650px;
+            background: 
+                radial-gradient(circle at 50% 50%, rgba(180, 30, 30, 0.15) 0%, transparent 70%),
+                linear-gradient(to bottom, #010203 0%, #0d1211 40%, #15241b 55%, #0f1411 60%, #050606 100%);
+            border: 6px solid #1c2227;
+            box-shadow: 0 0 60px rgba(0,0,0,0.9), inset 0 0 120px rgba(0,0,0,0.95);
+            overflow: hidden;
+            perspective: 1000px;
+            transform-origin: center center;
+            flex-shrink: 0;
+        }
+
+        /* DYNAMIC SNIPER OPTICS (FOLLOWS CURSOR/TOUCH) */
+        .scope-overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at var(--reticle-x) var(--reticle-y), transparent 100px, rgba(0, 3, 1, 0.6) 160px, rgba(0,0,0,0.99) 260px);
+            pointer-events: none;
+            z-index: 300;
+            border: 20px solid #000;
+        }
+
+        .scope-lens-tint {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at var(--reticle-x) var(--reticle-y), var(--scope-glow) 0%, transparent 60%);
+            mix-blend-mode: color-dodge;
+            pointer-events: none;
+            z-index: 299;
+        }
+
+        .crosshair-h { 
+            position: absolute; 
+            top: var(--reticle-y); 
+            left: 5%; 
+            width: 90%; 
+            height: 2px; 
+            background: linear-gradient(to right, transparent, var(--reticle-color) 25%, var(--reticle-color) 75%, transparent); 
+            z-index: 301; 
+            pointer-events: none; 
+            transform: translateY(-50%);
+        }
+        .crosshair-v { 
+            position: absolute; 
+            left: var(--reticle-x); 
+            top: 5%; 
+            width: 2px; 
+            height: 90%; 
+            background: linear-gradient(to bottom, transparent, var(--reticle-color) 25%, var(--reticle-color) 75%, transparent); 
+            z-index: 301; 
+            pointer-events: none; 
+            transform: translateX(-50%);
+        }
+        
+        .reticle-ring {
+            position: absolute; 
+            top: var(--reticle-y); 
+            left: var(--reticle-x);
+            width: 140px; height: 140px;
+            border: 1px dashed var(--reticle-color);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 301; pointer-events: none;
+            opacity: 0.6;
+        }
+        .reticle-center {
+            position: absolute; 
+            top: var(--reticle-y); 
+            left: var(--reticle-x);
+            width: 6px; height: 6px;
+            background: #ff2200;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 302; pointer-events: none;
+            box-shadow: 0 0 10px #ff2200;
+        }
+
+        input[type="checkbox"] { display: none; }
+        input:checked { counter-increment: kills; }
+
+        /* REALISTIC 3D ZOMBIE DESIGN + MOBILE TAP ENHANCEMENTS */
+        .zombie {
+            position: absolute;
+            width: 55px; height: 115px;
+            display: flex; flex-direction: column; align-items: center;
+            transform-origin: bottom center;
+            z-index: 10;
+            animation: zombieSwarmAttack 12s cubic-bezier(0.6, 0.05, 0.9, 0.4) forwards;
+            filter: drop-shadow(0 25px 20px rgba(0,0,0,0.85));
+            opacity: 0;
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+
+        /* Invisible expanded hitbox to make tapping highly reliable and satisfying on mobile screens */
+        .zombie::after {
+            content: '';
+            position: absolute;
+            top: -20px;
+            bottom: -20px;
+            left: -25px;
+            right: -25px;
+            z-index: 15;
+        }
+
+        .head { 
+            width: 26px; height: 28px; 
+            background: radial-gradient(circle at 50% 25%, var(--skin-highlight) 0%, var(--skin) 85%); 
+            border-radius: 42% 42% 50% 50%; 
+            position: relative;
+            box-shadow: inset 0 -5px 6px rgba(0,0,0,0.5);
+        }
+        .head::before, .head::after {
+            content: ''; position: absolute; top: 10px; width: 4px; height: 4px;
+            background: #ff1100; border-radius: 50%; box-shadow: 0 0 8px #ff1100;
+        }
+        .head::before { left: 6px; } .head::after { right: 6px; }
+
+        .torso { 
+            width: 42px; height: 52px; 
+            background: linear-gradient(135deg, #333d2b 0%, var(--shirt) 65%, #11140e 100%); 
+            border-radius: 5px 5px 2px 2px;
+            position: relative;
+            clip-path: polygon(12% 0%, 88% 0%, 100% 90%, 80% 100%, 20% 100%, 0% 90%);
+            box-shadow: inset 0 5px 8px rgba(255,255,255,0.08);
+        }
+        
+        .arms { position: absolute; width: 52px; top: 22px; display: flex; justify-content: space-between; pointer-events: none;}
+        .arm-l, .arm-r { width: 8px; height: 42px; background: var(--shirt); border-radius: 4px; transform-origin: top center; }
+        .arm-l { transform: rotate(35deg) scaleY(1.1); background: linear-gradient(to bottom, var(--shirt), var(--skin)); }
+        .arm-r { transform: rotate(-40deg) scaleY(1.05); background: linear-gradient(to bottom, var(--shirt), var(--skin)); }
+
+        .legs { display: flex; gap: 5px; margin-top: -2px; }
+        .leg { 
+            width: 15px; height: 42px; 
+            background: linear-gradient(to bottom, var(--pants) 0%, #080908 100%); 
+            border-radius: 2px;
+        }
+
+        @keyframes zombieSwarmAttack {
+            0% { 
+                transform: scale3d(0.02, 0.02, 0.02) translateY(80px); 
+                opacity: 0; 
+                bottom: 270px;
+                filter: blur(5px) brightness(0.2);
+            }
+            7% { opacity: 1; filter: blur(2px) brightness(0.5); }
+            45% { filter: blur(0px) brightness(0.8); }
+            85% { opacity: 1; }
+            100% { 
+                transform: scale3d(8.5, 8.5, 8.5) translateY(-40px); 
+                bottom: -240px; 
+                opacity: 0.95;
+                filter: blur(1px) brightness(1.4) drop-shadow(0 0 20px rgba(255,0,0,0.6));
+            }
+        }
+
+        input:checked + .zombie { 
+            display: none !important; 
+        }
+
+        /* UI/HUD SYSTEM OVERLAYS */
+        .screen {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle, rgba(12,8,8,0.99) 0%, rgba(4,2,2,1) 100%);
+            display: none; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 500;
+            text-align: center;
+            border: 4px solid var(--reticle-color);
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .btn-label {
+            background: var(--reticle-color); color: #fff; padding: 16px 45px;
+            font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; margin-top: 25px;
+            border: 1px solid #ff6666; text-transform: uppercase; letter-spacing: 2px;
+            display: inline-block; transition: all 0.2s ease;
+            box-shadow: 0 0 15px rgba(231, 76, 60, 0.4);
+            text-decoration: none;
+        }
+        .btn-label:hover { background: #fff; color: #000; box-shadow: 0 0 25px #fff; border-color: #fff; }
+
+        /* WAVE VISIBILITY & LOGIC GATES */
+        .wave-2-matrix, .wave-3-matrix { display: none; }
+
+        /* Wave 1 Victory Check (10 Kills) */
+        #w1-1:checked ~ #w1-2:checked ~ #w1-3:checked ~ #w1-4:checked ~ #w1-5:checked ~ 
+        #w1-6:checked ~ #w1-7:checked ~ #w1-8:checked ~ #w1-9:checked ~ #w1-10:checked ~ .wave1-clear-screen {
+            display: flex;
+            z-index: 550;
+        }
+
+        /* Activate Wave 2 Configuration */
+        #wave-2-trigger:checked ~ .wave-2-matrix { display: block; }
+        #wave-2-trigger:checked ~ .wave1-clear-screen { display: none !important; }
+
+        /* Wave 2 Victory Check (20 Kills) */
+        #w2-1:checked ~ #w2-2:checked ~ #w2-3:checked ~ #w2-4:checked ~ #w2-5:checked ~ 
+        #w2-6:checked ~ #w2-7:checked ~ #w2-8:checked ~ #w2-9:checked ~ #w2-10:checked ~ 
+        #w2-11:checked ~ #w2-12:checked ~ #w2-13:checked ~ #w2-14:checked ~ #w2-15:checked ~ 
+        #w2-16:checked ~ #w2-17:checked ~ #w2-18:checked ~ #w2-19:checked ~ #w2-20:checked ~ .wave2-clear-screen {
+            display: flex;
+            z-index: 550;
+        }
+
+        /* Activate Wave 3 Configuration */
+        #wave-3-trigger:checked ~ .wave-3-matrix { display: block; }
+        #wave-3-trigger:checked ~ .wave2-clear-screen { display: none !important; }
+
+        /* Wave 3 Victory Check (30 Kills) -> Shows NEXT LEVEL Screen */
+        #w3-1:checked ~ #w3-2:checked ~ #w3-3:checked ~ #w3-4:checked ~ #w3-5:checked ~ 
+        #w3-6:checked ~ #w3-7:checked ~ #w3-8:checked ~ #w3-9:checked ~ #w3-10:checked ~ 
+        #w3-11:checked ~ #w3-12:checked ~ #w3-13:checked ~ #w3-14:checked ~ #w3-15:checked ~ 
+        #w3-16:checked ~ #w3-17:checked ~ #w3-18:checked ~ #w3-19:checked ~ #w3-20:checked ~ 
+        #w3-21:checked ~ #w3-22:checked ~ #w3-23:checked ~ #w3-24:checked ~ #w3-25:checked ~ 
+        #w3-26:checked ~ #w3-27:checked ~ #w3-28:checked ~ #w3-29:checked ~ #w3-30:checked ~ .ultimate-victory-screen {
+            display: flex;
+            z-index: 600;
+        }
+
+        /* GAME OVER OVERLAYS & BALANCING */
+        .game-over-w1, .game-over-w2, .game-over-w3 {
+            position: absolute; inset: 0; 
+            background: radial-gradient(circle, rgba(90, 4, 4, 0.98) 0%, rgba(15,0,0,1) 100%);
+            display: none; justify-content: center; align-items: center; flex-direction: column;
+            z-index: 400; opacity: 0; pointer-events: none;
+            border: 5px solid #ff1100;
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        /* Default Wave 1 Fail Timer */
+        .game-over-w1 { display: flex; animation: breachTrigger 0.1s linear 12s forwards; }
+
+        /* Dynamic Fail Overrides per Active Wave */
+        #wave-2-trigger:checked ~ .game-over-w1 { display: none !important; animation: none !important; }
+        #wave-2-trigger:checked ~ .game-over-w2 { display: flex; animation: breachTrigger 0.1s linear 18s forwards; }
+
+        #wave-3-trigger:checked ~ .game-over-w2 { display: none !important; animation: none !important; }
+        #wave-3-trigger:checked ~ .game-over-w3 { display: flex; animation: breachTrigger 0.1s linear 22s forwards; }
+
+        @keyframes breachTrigger { to { opacity: 1; pointer-events: all; } }
+
+        /* Dynamic Defeat Cancellations on Clear */
+        #w1-1:checked ~ #w1-2:checked ~ #w1-3:checked ~ #w1-4:checked ~ #w1-5:checked ~ 
+        #w1-6:checked ~ #w1-7:checked ~ #w1-8:checked ~ #w1-9:checked ~ #w1-10:checked ~ .game-over-w1 { display: none !important; animation: none !important; }
+
+        #w2-1:checked ~ #w2-2:checked ~ #w2-3:checked ~ #w2-4:checked ~ #w2-5:checked ~ 
+        #w2-6:checked ~ #w2-7:checked ~ #w2-8:checked ~ #w2-9:checked ~ #w2-10:checked ~ 
+        #w2-11:checked ~ #w2-12:checked ~ #w2-13:checked ~ #w2-14:checked ~ #w2-15:checked ~ 
+        #w2-16:checked ~ #w2-17:checked ~ #w2-18:checked ~ #w2-19:checked ~ #w2-20:checked ~ .game-over-w2 { display: none !important; animation: none !important; }
+
+        #w3-1:checked ~ #w3-2:checked ~ #w3-3:checked ~ #w3-4:checked ~ #w3-5:checked ~ 
+        #w3-6:checked ~ #w3-7:checked ~ #w3-8:checked ~ #w3-9:checked ~ #w3-10:checked ~ 
+        #w3-11:checked ~ #w3-12:checked ~ #w3-13:checked ~ #w3-14:checked ~ #w3-15:checked ~ 
+        #w3-16:checked ~ #w3-17:checked ~ #w3-18:checked ~ #w3-19:checked ~ #w3-20:checked ~ 
+        #w3-21:checked ~ #w3-22:checked ~ #w3-23:checked ~ #w3-24:checked ~ #w3-25:checked ~ 
+        #w3-26:checked ~ #w3-27:checked ~ #w3-28:checked ~ #w3-29:checked ~ #w3-30:checked ~ .game-over-w3 { display: none !important; animation: none !important; }
+
+        /* WAVE BALANCING & DURATIONS */
+        .wave-2-matrix .zombie { animation-duration: 18s; }
+        .wave-3-matrix .zombie { animation-duration: 22s; }
+    </style>
+</head>
+<body>
+
+    <div class="score-board"></div>
+
+    <div class="game-container">
+        <div class="game-world" id="gameWorld">
+            <div class="scope-overlay"></div>
+            <div class="scope-lens-tint"></div>
+            <div class="crosshair-h"></div>
+            <div class="crosshair-v"></div>
+            <div class="reticle-ring"></div>
+            <div class="reticle-center"></div>
+
+            <input type="checkbox" id="wave-2-trigger">
+            <input type="checkbox" id="wave-3-trigger">
+
+            <!-- WAVE 1 ZOMBIES -->
+            <input type="checkbox" id="w1-1"><label for="w1-1" class="zombie" style="left:5%; animation-delay:0.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-2"><label for="w1-2" class="zombie" style="left:15%; animation-delay:1.5s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-3"><label for="w1-3" class="zombie" style="left:26%; animation-delay:0.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-4"><label for="w1-4" class="zombie" style="left:37%; animation-delay:2.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-5"><label for="w1-5" class="zombie" style="left:46%; animation-delay:0.9s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-6"><label for="w1-6" class="zombie" style="left:56%; animation-delay:2.5s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-7"><label for="w1-7" class="zombie" style="left:66%; animation-delay:0.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-8"><label for="w1-8" class="zombie" style="left:75%; animation-delay:1.9s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-9"><label for="w1-9" class="zombie" style="left:85%; animation-delay:1.3s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            <input type="checkbox" id="w1-10"><label for="w1-10" class="zombie" style="left:92%; animation-delay:0.7s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+
+            <!-- WAVE 1 CLEAR SCREEN -->
+            <div class="screen wave1-clear-screen">
+                <h1 style="color:#2ecc71; text-shadow: 0 0 20px rgba(46,204,113,0.4);">CONGRATULATIONS! WAVE 1 CLEAR</h1>
+                <p style="color:#a2b4a5;">First extraction sector secured. Threat density rising...</p>
+                <label for="wave-2-trigger" class="btn-label">NEXT WAVE</label>
+            </div>
+
+            <!-- WAVE 2 MATRIX -->
+            <div class="wave-2-matrix">
+                <input type="checkbox" id="w2-1"><label for="w2-1" class="zombie" style="left:4%; animation-delay:0.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-2"><label for="w2-2" class="zombie" style="left:14%; animation-delay:0.5s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-3"><label for="w2-3" class="zombie" style="left:24%; animation-delay:1.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-4"><label for="w2-4" class="zombie" style="left:34%; animation-delay:1.5s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-5"><label for="w2-5" class="zombie" style="left:44%; animation-delay:2.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-6"><label for="w2-6" class="zombie" style="left:54%; animation-delay:0.3s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-7"><label for="w2-7" class="zombie" style="left:64%; animation-delay:0.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-8"><label for="w2-8" class="zombie" style="left:74%; animation-delay:1.3s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-9"><label for="w2-9" class="zombie" style="left:84%; animation-delay:1.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-10"><label for="w2-10" class="zombie" style="left:93%; animation-delay:2.3s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-11"><label for="w2-11" class="zombie" style="left:9%; animation-delay:2.5s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-12"><label for="w2-12" class="zombie" style="left:19%; animation-delay:3.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-13"><label for="w2-13" class="zombie" style="left:29%; animation-delay:1.1s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-14"><label for="w2-14" class="zombie" style="left:39%; animation-delay:3.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-15"><label for="w2-15" class="zombie" style="left:49%; animation-delay:2.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-16"><label for="w2-16" class="zombie" style="left:59%; animation-delay:3.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-17"><label for="w2-17" class="zombie" style="left:69%; animation-delay:1.7s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-18"><label for="w2-18" class="zombie" style="left:79%; animation-delay:4.1s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-19"><label for="w2-19" class="zombie" style="left:41%; animation-delay:2.9s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w2-20"><label for="w2-20" class="zombie" style="left:51%; animation-delay:4.3s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            </div>
+
+            <!-- WAVE 2 CLEAR SCREEN (FIXED AND CORRECTLY SHOWING SUCCESS) -->
+            <div class="screen wave2-clear-screen">
+                <h1 style="color:#2ecc71; text-shadow: 0 0 20px rgba(46,204,113,0.4);">YOU KILLED ALL OF THE ZOMBIES! CONGRATULATIONS!</h1>
+                <p style="color:#a2b4a5;">Secondary sector sanitized. Massive underground breach detected nearby.</p>
+                <label for="wave-3-trigger" class="btn-label">NEXT WAVE</label>
+            </div>
+
+            <!-- WAVE 3 MATRIX -->
+            <div class="wave-3-matrix">
+                <input type="checkbox" id="w3-1"><label for="w3-1" class="zombie" style="left:3%; animation-delay:0.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-2"><label for="w3-2" class="zombie" style="left:12%; animation-delay:0.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-3"><label for="w3-3" class="zombie" style="left:22%; animation-delay:0.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-4"><label for="w3-4" class="zombie" style="left:32%; animation-delay:1.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-5"><label for="w3-5" class="zombie" style="left:42%; animation-delay:1.6s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-6"><label for="w3-6" class="zombie" style="left:52%; animation-delay:0.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-7"><label for="w3-7" class="zombie" style="left:62%; animation-delay:0.6s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-8"><label for="w3-8" class="zombie" style="left:72%; animation-delay:1.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-9"><label for="w3-9" class="zombie" style="left:82%; animation-delay:1.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-10"><label for="w3-10" class="zombie" style="left:91%; animation-delay:1.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-11"><label for="w3-11" class="zombie" style="left:7%; animation-delay:2.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-12"><label for="w3-12" class="zombie" style="left:17%; animation-delay:2.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-13"><label for="w3-13" class="zombie" style="left:27%; animation-delay:0.9s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-14"><label for="w3-14" class="zombie" style="left:37%; animation-delay:2.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-15"><label for="w3-15" class="zombie" style="left:47%; animation-delay:1.5s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-16"><label for="w3-16" class="zombie" style="left:57%; animation-delay:3.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-17"><label for="w3-17" class="zombie" style="left:67%; animation-delay:1.3s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-18"><label for="w3-18" class="zombie" style="left:77%; animation-delay:3.6s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-19"><label for="w3-19" class="zombie" style="left:39%; animation-delay:2.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-20"><label for="w3-20" class="zombie" style="left:49%; animation-delay:3.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-21"><label for="w3-21" class="zombie" style="left:10%; animation-delay:4.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-22"><label for="w3-22" class="zombie" style="left:20%; animation-delay:4.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-23"><label for="w3-23" class="zombie" style="left:30%; animation-delay:4.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-24"><label for="w3-24" class="zombie" style="left:40%; animation-delay:4.6s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-25"><label for="w3-25" class="zombie" style="left:50%; animation-delay:4.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-26"><label for="w3-26" class="zombie" style="left:60%; animation-delay:5.0s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-27"><label for="w3-27" class="zombie" style="left:70%; animation-delay:5.2s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-28"><label for="w3-28" class="zombie" style="left:80%; animation-delay:5.4s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-29"><label for="w3-29" class="zombie" style="left:88%; animation-delay:5.6s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+                <input type="checkbox" id="w3-30"><label for="w3-30" class="zombie" style="left:95%; animation-delay:5.8s;"><div class="head"></div><div class="torso"><div class="arms"><div class="arm-l"></div><div class="arm-r"></div></div></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></label>
+            </div>
+
+            <!-- WAVE 1 DEFEAT SCREEN -->
+            <div class="game-over-w1">
+                <h1 style="color: #ffd900; font-size: 34px; text-shadow: 0 0 15px rgb(255, 196, 0);">YOU WERE OVERWHELMED IN WAVE 1</h1>
+                <p style="color: #fca1a1; font-size: 16px;">The primary defensive line collapsed.</p>
+                <a href="" class="btn-label" style="background: #ff1100; color: white;">RESPAWN / RETRY</a>
+            </div>
+
+            <!-- WAVE 2 DEFEAT SCREEN (FIXED TEXT DESIGNATION FOR WHEN ZOMBIES KILL THE PLAYER) -->
+            <div class="game-over-w2">
+                <h1 style="color: #ff3300; font-size: 34px; text-shadow: 0 0 15px rgb(255, 51, 0);">THE ZOMBIES KILLED YOU IN WAVE 2!</h1>
+                <p style="color: #fca1a1; font-size: 16px;">The secondary defense lines collapsed under the horde.</p>
+                <a href="" class="btn-label" style="background: #ff1100; color: white;">RESPAWN / RETRY</a>
+            </div>
+
+            <!-- WAVE 3 DEFEAT SCREEN -->
+            <div class="game-over-w3">
+                <h1 style="color: #ff3300; font-size: 34px; text-shadow: 0 0 15px rgb(255, 51, 0);">THE ZOMBIES KILLED YOU IN WAVE 3!</h1>
+                <p style="color: #fca1a1; font-size: 16px;">Final line breached. Mission failed.</p>
+                <a href="" class="btn-label" style="background: #ff1100; color: white;">RESPAWN / RETRY</a>
+            </div>
+
+            <!-- ULTIMATE VICTORY SCREEN -->
+            <div class="screen ultimate-victory-screen">
+                <h1 style="color:#2ecc71; text-shadow: 0 0 25px rgba(46,204,113,0.5);">OUTBREAK CLEARED!</h1>
+                <p style="color:#a5d6b7; font-size: 16px;">All 3 waves neutralized. Tactical superiority achieved.</p>
+                <a href="" class="btn-label" style="background: #2ecc71; color: #000; border-color: #a5d6b7;">PLAY AGAIN</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const gameWorld = document.getElementById('gameWorld');
+
+        // High fidelity procedural weapon synthesizers via standard Web Audio API core
+        let audioCtx = null;
+
+        function playSniperShot() {
+            // Lazy initialize AudioContext on user action to satisfy browser security policies
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const bufferSize = audioCtx.sampleRate * 0.7;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noiseNode = audioCtx.createBufferSource();
+            noiseNode.buffer = buffer;
+
+            const lowPass = audioCtx.createBiquadFilter();
+            lowPass.type = 'lowpass';
+            lowPass.frequency.setValueAtTime(280, audioCtx.currentTime);
+            lowPass.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.4);
+
+            const highPass = audioCtx.createBiquadFilter();
+            highPass.type = 'highpass';
+            highPass.frequency.setValueAtTime(1000, audioCtx.currentTime);
+            highPass.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.12);
+
+            const dynamicGain = audioCtx.createGain();
+            dynamicGain.gain.setValueAtTime(1.4, audioCtx.currentTime);
+            dynamicGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+
+            noiseNode.connect(lowPass);
+            noiseNode.connect(highPass);
+            lowPass.connect(dynamicGain);
+            highPass.connect(dynamicGain);
+            dynamicGain.connect(audioCtx.destination);
+            
+            noiseNode.start();
+        }
+
+        const handleInteraction = (e) => {
+            if (!e.target.classList.contains('btn-label')) {
+                playSniperShot();
+            }
+        };
+
+        // Standard Event Listeners with Touch Prevention
+        gameWorld.addEventListener('mousedown', handleInteraction);
+        gameWorld.addEventListener('touchstart', (e) => {
+            // Prevent double triggers on mobile
+            if (e.target.tagName !== 'LABEL' && e.target.tagName !== 'A' && !e.target.classList.contains('btn-label')) {
+                e.preventDefault();
+            }
+            handleInteraction(e);
+        }, { passive: false });
+
+        // RESPONSIVE SCREEN FIT SCALER
+        function resizeGame() {
+            const container = gameWorld.parentElement;
+            const availableWidth = container.clientWidth;
+            const availableHeight = container.clientHeight;
+            
+            const baseWidth = 1000;
+            const baseHeight = 650;
+            
+            // Calculate scale ratio while maintaining aspect ratio
+            const scaleX = availableWidth / baseWidth;
+            const scaleY = availableHeight / baseHeight;
+            const scale = Math.min(scaleX, scaleY);
+            
+            // Allow upscaling only slightly to preserve CSS crispness on large screens, and scale down smoothly on mobile
+            const finalScale = scale > 1.2 ? 1.2 : scale;
+            
+            gameWorld.style.transform = `scale(${finalScale})`;
+        }
+
+        window.addEventListener('resize', resizeGame);
+        window.addEventListener('load', resizeGame);
+        resizeGame();
+
+        // DYNAMIC AIM RETICLE MOVEMENT (MOUSE & TOUCH)
+        function updateReticle(clientX, clientY) {
+            const rect = gameWorld.getBoundingClientRect();
+            
+            // Convert to relative coordinate space
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            
+            // Map strictly to the local 1000x650 coordinates of the game logic
+            const localX = (x / rect.width) * 1000;
+            const localY = (y / rect.height) * 650;
+            
+            // Bind scope coordinates within boundaries
+            const boundedX = Math.max(0, Math.min(1000, localX));
+            const boundedY = Math.max(0, Math.min(650, localY));
+            
+            gameWorld.style.setProperty('--reticle-x', `${boundedX}px`);
+            gameWorld.style.setProperty('--reticle-y', `${boundedY}px`);
+        }
+
+        // Mouse Listeners
+        window.addEventListener('mousemove', (e) => {
+            updateReticle(e.clientX, e.clientY);
+        });
+
+        // Touch Listeners - Smooth movement mapping
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updateReticle(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                updateReticle(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+    </script>
+</body>
+</html>
